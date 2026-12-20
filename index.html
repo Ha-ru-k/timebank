@@ -63,7 +63,8 @@
     <div id="rLabel"></div>
     <div id="rClock" class="num">0:00:00</div>
     <div id="rInfo"></div>
-    <div id="rBtns"><button id="rStop">おわり</button><button id="rCancel">取り消す</button></div>
+    <div id="rBtns"><button id="rStop">おわり</button><div class="rsub"><button id="rFix">終わった時刻を直す</button><button id="rCancel">取り消す</button></div></div>
+    <p class="note" id="rNote"></p>
   </div>
   <div class="stats">
     <div><span>今日の作業</span><b id="tWork" class="num">0分</b></div>
@@ -165,6 +166,27 @@
     <div class="lr-row"><input type="datetime-local" id="lrEnd" required><button type="submit">この時刻で記録</button></div>
     <p class="note" id="lrNote"></p>
   </form>
+</dialog>
+
+<dialog id="fixEnd" class="dlg" aria-labelledby="feH">
+  <h3 id="feH">終わった時刻を直す</h3>
+  <p id="feText"></p>
+  <form id="feForm">
+    <input type="datetime-local" id="feEnd" required aria-label="終わった時刻">
+    <p class="note" id="feNote"></p>
+    <div class="dlg-b"><button type="button" id="feCancel">やめる</button><button type="submit" class="pri">記録する</button></div>
+  </form>
+</dialog>
+
+<dialog id="freeEnd" class="dlg" aria-labelledby="fdH">
+  <h3 id="fdH">自由時間が終わりました</h3>
+  <p id="fdText"></p>
+  <p class="fd-debt" id="fdDebt"></p>
+  <div class="dlg-col">
+    <button id="fdStop" class="pri">おわりにする</button>
+    <button id="fdKeep">前借りで続ける</button>
+    <button id="fdFix" class="ghost">終わった時刻を直す</button>
+  </div>
 </dialog>
 
 <dialog id="importDlg" class="dlg" aria-labelledby="imH">

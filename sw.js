@@ -2,7 +2,7 @@
  * アプリ本体はネット優先（つながっていれば常に最新、3秒待っても来なければ保存済みを使う）。
  * Google Fonts は保存済み優先（オフラインでも同じ見た目、取れなければ端末のフォント）。
  * ファイルを増やしたら SHELL に足し、VERSION を上げてください。 */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'timebank-' + VERSION;
 const FONT_CACHE = 'timebank-fonts';
 const SHELL = [
@@ -66,3 +66,13 @@ async function cacheFirst(req) {
   if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
   return res;
 }
+
+/* 「自由時間が終わりました」の通知を押したらアプリを開く */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+    return self.clients.openWindow('./');
+  })());
+});

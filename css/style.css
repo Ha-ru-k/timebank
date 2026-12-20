@@ -75,7 +75,10 @@ main section.on{display:block}
 #rInfo{font-size:15px;font-weight:700;color:var(--sub);min-height:1.6em}
 #rBtns{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:16px}
 #rStop{width:96px;height:96px;border-radius:50%;background:var(--red);color:#fff;font-size:18px;font-weight:900;box-shadow:0 10px 24px -10px var(--red)}
-#rCancel{background:transparent;color:var(--sub);font-size:14px}
+#rCancel,#rFix{background:transparent;color:var(--sub);font-size:14px;padding:0 12px}
+.rsub{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+#rFix{text-decoration:underline;text-underline-offset:3px}
+#rNote{margin:12px 0 0}
 #running{margin-top:12px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
 .stats div{background:var(--card);border-radius:16px;padding:10px 8px;text-align:center}
@@ -227,3 +230,9 @@ form.manual button{grid-column:1/-1;background:var(--ink);color:var(--bg)}
 .g-dots i.on{width:20px;background:var(--red)}
 .g-inst{margin-top:10px;width:100%;background:var(--ink)!important;color:var(--bg)}
 @media (max-width:380px){.bar0 #mode{display:none}}
+
+/* ---------- 終わった時刻を直す・自由時間のアラーム ---------- */
+#feForm .note{margin:8px 0 14px}
+.fd-debt{background:var(--bg);border-radius:12px;padding:10px 12px;font-weight:900;text-align:center}
+.fd-debt.neg{color:var(--red)}
+#freeEnd h3::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:2px;animation:blink 1s ease-in-out infinite alternate}
