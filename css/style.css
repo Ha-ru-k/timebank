@@ -201,3 +201,29 @@ form.manual button{grid-column:1/-1;background:var(--ink);color:var(--bg)}
 .lr-fix label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-bottom:6px}
 .lr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .lr-row button{background:var(--ink);color:var(--bg);padding:0 14px}
+
+/* ---------- 使い方（初めての人向けの説明） ---------- */
+.bar0r{display:flex;align-items:center;gap:8px}
+.help{min-height:36px;padding:0 12px 0 9px;font-size:13px;display:inline-flex;align-items:center;gap:4px;background:var(--card);color:var(--ink)}
+.help svg{width:18px;height:18px}
+.guide{padding:14px 18px 18px}
+.g-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--sub)}
+.g-top button{min-height:36px;padding:0 10px;font-size:13px}
+#gBody{min-height:340px;touch-action:pan-y;text-align:center;padding-top:6px}
+#gBody p{text-align:left;font-size:15px;line-height:1.75;margin:0 0 12px}
+#gBody h3{font-size:20px;margin:12px 0 10px}
+.g-ill{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;margin:4px auto 0;color:#fff}
+.g-ill svg{width:44px;height:44px}
+.g-ex{background:var(--bg);border-radius:14px;padding:10px 12px;display:grid;gap:6px;text-align:left;font-size:14px}
+.g-ex div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.g-ex b{font-weight:900}
+.g-ex .num{font-size:15px;white-space:nowrap}
+.g-ex i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:0}
+.g-ex small{display:block;color:var(--sub);font-size:13px;font-weight:500;line-height:1.5}
+.g-ex.list div{display:grid;grid-template-columns:28px minmax(0,1fr);justify-content:initial;align-items:start}
+.g-ex.list svg{width:22px;height:22px;color:var(--red);margin-top:2px}
+.g-dots{display:flex;justify-content:center;gap:6px;margin:14px 0 12px}
+.g-dots i{width:7px;height:7px;border-radius:999px;background:var(--line);transition:width .2s,background .2s}
+.g-dots i.on{width:20px;background:var(--red)}
+.g-inst{margin-top:10px;width:100%;background:var(--ink)!important;color:var(--bg)}
+@media (max-width:380px){.bar0 #mode{display:none}}

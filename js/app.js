@@ -289,7 +289,7 @@ function updateLong(){
 function checkLong(){
   const dlg=$('longRun'),now=Date.now();
   if(dlg.open){if(longDue(now))updateLong();else dlg.close();return}
-  if(document.hidden||!longDue(now)||$('importDlg').open)return;
+  if(document.hidden||!longDue(now)||$('importDlg').open||$('guide').open)return;
   const r=S.run;closeSheet();
   const inp=$('lrEnd');inp.min=localDT(r.start+MIN);inp.max=localDT(now);
   inp.value=localDT(Math.min(now,longFrom(r)+longH()*HOUR));
@@ -384,6 +384,60 @@ function renderData(){
 $('importFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';pickedFile(f)});
 $('importDlg').addEventListener('close',()=>{pendingImport=null});
 
+/* ---------- 使い方（初めての人向けの説明） ---------- */
+let gPage=0,installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if($('guide').open)renderGuide()});
+addEventListener('appinstalled',()=>{installEvt=null;if($('guide').open)renderGuide()});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=()=>/Android/.test(navigator.userAgent);
+const exRow=(l,r,sub)=>`<div><span>${l}${sub?`<small>${sub}</small>`:''}</span><span class="num">${r}</span></div>`;
+const exItem=(ic,t,d)=>`<div>${SV(ICON[ic])}<span><b>${t}</b><small>${d}</small></span></div>`;
+function installHtml(){
+  if(standalone())return '<p>いまはホーム画面から開いています。このまま使えます。</p>';
+  if(isIOS())return '<p>Safari の<b>共有ボタン</b>（四角から上向きの矢印）→<b>「ホーム画面に追加」</b>を押すと、アプリのように使えます。追加したあとは<b>ホーム画面のアイコンから</b>開いてください（Safari で開いたときとは記録が別になります）。</p>';
+  if(installEvt)return '<p>ホーム画面に追加すると、アプリのように開けて、電波がなくても使えます。</p><button class="g-inst" id="gInstall">ホーム画面に追加する</button>';
+  if(isAndroid())return '<p>Chrome の<b>メニュー（︙）</b>→<b>「ホーム画面に追加」</b>または<b>「アプリをインストール」</b>で、アプリのように使えます。</p>';
+  return '<p>パソコンでは、アドレスバーの右にあるインストールボタンからアプリとして入れられます。スマホで使うときは、このページをスマホで開いてください。</p>';
+}
+const PAGES=[
+  ()=>{const c=cfg().cats[0];return{ic:'clock',bg:'var(--red)',t:'「時間の貯金」へようこそ',
+    b:'<p>勉強や作業をした時間を<b>貯金</b>して、その分だけ<b>自由時間</b>として使うアプリです。がんばった分だけ、気持ちよく休めます。</p>'+
+      `<div class="g-ex">${exRow(esc(c?c.name:'作業')+'を1時間すると','自由時間 +'+esc(fmt(60*(c?c.rate:1))))}</div>`}},
+  ()=>({ic:'clock',bg:'#13997a',t:'作業したら、貯まる',
+    b:'<p>ホームの作業ボタン（「勉強」など）を押すとタイマーが動きます。終わったら<b>「おわり」</b>を押してください。アプリを閉じてもタイマーは止まりません。</p>'+
+      `<div class="g-ex">${cfg().cats.map(c=>exRow(`<i style="background:${esc(c.color)}"></i>${esc(c.name)} 1時間`,'+'+esc(fmt(60*c.rate)))).join('')}</div>`+
+      '<p class="note" style="margin-top:8px">作業の種類ごとに貯まり方が違います。名前や貯まり方は「設定」で変えられます。</p>'}),
+  ()=>({ic:'play',bg:'var(--avail)',t:'遊ぶときは、使う',
+    b:'<p>休むときは<b>「自由時間をはじめる」</b>を押します。貯めた時間が少しずつ減っていきます。</p>'+
+      '<p>ホームの横長のバーを見ると、<b>今から何時まで遊べるか</b>がひと目でわかります。</p>'+
+      `<div class="g-ex">${exRow('2時間貯まっていて、いま20時なら','22:00まで')}</div>`}),
+  ()=>{const s=cfg();return{ic:'gift',bg:'#7a55e0',t:'続けたくなるおまけ',
+    b:`<div class="g-ex list">${exItem('sun','ログインボーナス','1日1回、ホームで受け取ると +'+esc(fmt(s.bonus))+'。7日続けると割増チケットも')}${exItem('tag','時間商店','貯めた時間で「ゲーム1時間」などのごほうびを買えます。ときどきセールも')}${exItem('flame','フィーバータイム','毎日どこかで30分、作業の稼ぎが'+esc(s.feverMult)+'倍に。いつ来るかはひみつ')}</div>`}},
+  ()=>({ic:'clock',bg:'#f07a12',t:'付け忘れても大丈夫',
+    b:'<p>タイマーを押し忘れたときは、<b>「記録」タブ</b>からあとで時間を入れられます。</p>'+
+      (longH()>0?'<p>逆に止め忘れて'+esc(fmt(longH()*60))+'を超えると「止め忘れていませんか？」と聞くので、<b>実際に終わった時刻</b>で記録し直せます。</p>':'<p>止め忘れたときは、「記録」タブで記録を削除して入れ直せます。</p>')}),
+  ()=>({ic:'moon',bg:'#2f5bd3',t:'記録はこの端末の中だけ',
+    b:'<p>登録やログインはいりません。記録は<b>この端末の中だけ</b>に保存され、ほかの人からは見えません。機種変更するときは「設定 → データ」で書き出してください。</p>'+installHtml()})
+];
+function renderGuide(){
+  const p=PAGES[gPage](),n=PAGES.length;
+  $('gBody').innerHTML=`<div class="g-ill" style="background:${p.bg}">${SV(ICON[p.ic])}</div><h3 id="gTitle">${p.t}</h3>${p.b}`;
+  $('gStep').textContent=(gPage+1)+' / '+n;
+  $('gDots').innerHTML=PAGES.map((_,i)=>`<i class="${i===gPage?'on':''}"></i>`).join('');
+  $('gPrev').style.visibility=gPage?'visible':'hidden';
+  $('gNext').textContent=gPage===n-1?'はじめる':'つぎへ';
+}
+function openGuide(){if($('longRun').open||$('importDlg').open)return;closeSheet();gPage=0;renderGuide();$('guide').showModal();$('gNext').focus()}
+function moveGuide(d){const n=gPage+d;if(n<0)return;if(n>=PAGES.length){$('guide').close();return}gPage=n;renderGuide()}
+$('guide').addEventListener('close',()=>{setMeta({guideSeen:Date.now()});checkLong()});
+$('guide').addEventListener('keydown',e=>{if(e.key==='ArrowRight')moveGuide(1);else if(e.key==='ArrowLeft')moveGuide(-1)});
+{let sx=null;const g=$('gBody');
+  g.addEventListener('pointerdown',e=>{sx=e.clientX});
+  g.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>50)moveGuide(dx<0?1:-1)});
+  g.addEventListener('pointercancel',()=>{sx=null})}
+async function installApp(){const e=installEvt;if(!e)return;installEvt=null;try{await e.prompt();const r=await e.userChoice;if(r&&r.outcome==='accepted')toast('ホーム画面に追加しました')}catch(err){console.warn(err)}renderGuide()}
+
 /* ---------- タブ ---------- */
 const TABS=['home','shop','log','settings'];
 function show(){
@@ -418,6 +472,11 @@ document.addEventListener('click',e=>{
   else if(b.id==='imReplace')twoTap(b,()=>applyImport('replace'),'本当に置き換える');
   else if(b.id==='imCancel')$('importDlg').close();
   else if(b.id==='undoImport')twoTap(b,undoImport,'本当に戻す');
+  else if(b.id==='helpBtn')openGuide();
+  else if(b.id==='gSkip')$('guide').close();
+  else if(b.id==='gPrev')moveGuide(-1);
+  else if(b.id==='gNext')moveGuide(1);
+  else if(b.id==='gInstall')installApp();
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKey)closeSheet()});
 $('settings').addEventListener('change',e=>{
@@ -446,6 +505,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 load();
 $('mDate').value=dstr(Date.now());$('mDate').max=dstr(Date.now());
 setMode();show();render();askPersist();
+if(!meta().guideSeen)openGuide();
 setInterval(()=>{renderHead();tickRun();checkLong()},1000);
 setInterval(()=>{if(!sheetKey)renderShop();if(!document.activeElement||!$('log').contains(document.activeElement))renderLog()},30000);
 

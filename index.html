@@ -26,7 +26,7 @@
 
 <div class="wrap bar0">
   <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>時間の貯金</h1>
-  <span id="mode">読み込み中…</span>
+  <span class="bar0r"><span id="mode">読み込み中…</span><button id="helpBtn" class="help" aria-label="使い方を見る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>使い方</button></span>
 </div>
 
 <nav><div class="wrap"><div class="seg">
@@ -176,6 +176,13 @@
     <button id="imCancel" class="ghost">やめる</button>
   </div>
   <p class="note">「合わせる」は今の設定を残したまま、ファイルにしかない記録を追加します。「置き換える」はファイルの中身で全部入れ替えます。どちらでも、直前の状態に1回だけ戻せます。</p>
+</dialog>
+
+<dialog id="guide" class="dlg guide" aria-labelledby="gTitle">
+  <div class="g-top"><span id="gStep"></span><button id="gSkip" class="ghost">閉じる</button></div>
+  <div id="gBody" aria-live="polite"></div>
+  <div class="g-dots" id="gDots"></div>
+  <div class="dlg-b"><button id="gPrev">もどる</button><button id="gNext" class="pri">つぎへ</button></div>
 </dialog>
 
 <div id="toast" role="status"></div>
