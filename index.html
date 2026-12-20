@@ -53,11 +53,12 @@
   </div>
 
   <div id="idle">
-    <h2>何をはじめる？</h2>
+    <h2>作業をはじめる</h2>
     <div class="cats" id="catBtns"></div>
     <label class="tk" id="tkRow" style="display:none"><input type="checkbox" id="useTk"><span id="tkText"></span></label>
-    <button id="freeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>自由時間をはじめる</button>
-    <p class="note">押すとタイマーが動きます。アプリを閉じても止まりません。</p>
+    <h2>ごほうびを使う</h2>
+    <div class="cats" id="useItems"></div>
+    <p class="note">押すとタイマーが動きます。アプリを閉じても止まりません。ごほうびはショップで買うとここに入ります。</p>
   </div>
   <div id="running">
     <div id="rLabel"></div>
@@ -88,7 +89,7 @@
   <div id="sale"></div>
   <h2>商品</h2>
   <div class="shelf" id="shopItems"></div>
-  <p class="note">商品と値段は設定で変えられます。</p>
+  <p class="note">値段の分（分）だけ遊べます。セールで安く買っても、遊べる時間は同じです。買ったものはホームの「ごほうびを使う」に入ります。商品と値段は設定で変えられます。</p>
   <h2>チケット売り場</h2>
   <div class="tix" id="specials"></div>
 </section>
@@ -97,7 +98,7 @@
   <h2>あとから記録する</h2>
   <div class="panel">
   <form class="manual" id="mForm">
-    <label>種類<select id="mType"><option value="work">作業</option><option value="free">自由時間</option></select></label>
+    <label>種類<select id="mType"><option value="work">作業</option><option value="free">自由時間（お財布から引く）</option></select></label>
     <label>カテゴリ<select id="mCat"></select></label>
     <label>時間（分）<input id="mMin" type="number" min="1" max="1440" inputmode="numeric" required></label>
     <label>日付<input id="mDate" type="date" required></label>
@@ -122,7 +123,7 @@
   <div class="panel" id="sRules"></div>
   <h2>ショップの商品</h2>
   <div class="panel">
-    <div class="colhead"><span>商品</span><span>値段（分）</span><span></span></div>
+    <div class="colhead"><span>商品</span><span>値段＝時間（分）</span><span></span></div>
     <div id="sShop"></div>
     <button class="add" id="addShop">商品を追加</button>
   </div>

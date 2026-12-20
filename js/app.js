@@ -84,15 +84,28 @@ const feverNow=now=>wins(now,now).find(([s,e])=>s<=now&&now<e);
 const catOf=id=>cfg().cats.find(c=>c.id===id);
 function workPts(cat,a,b,ticket){const s=cfg();const c=catOf(cat);const rate=c?c.rate:1;const m=(b-a)/MIN;const f=overlapMin(a,b);return Math.round(rate*(m+f*(s.feverMult-1))*(ticket?s.ticketMult:1))}
 const savedBal=()=>{let b=0;for(const l of S.logs)b+=l.pts||0;return b};
-function balance(now){let b=0;for(const l of S.logs)b+=l.pts||0;if(S.run&&S.run.type==='free')b-=(now-S.run.start)/MIN;return b}
+/* ---------- 持ち物（ショップで買ったごほうび） ----------
+ * 買ったときにお財布から値段を引き、持ち物に「値段（定価）の分だけ遊べる券」として入る。
+ * 使うと、使った分だけ券が減る。券の時間を超えて続けた分はお財布から引く（足りなければ前借り）。 */
+const isItemLog=l=>l.type==='buy'&&l.item==='shop'&&typeof l.dur==='number';
+function inventory(){
+  const used={};for(const l of S.logs)if(l.type==='free'&&l.use)used[l.use]=(used[l.use]||0)+(l.used||0);
+  return S.logs.filter(isItemLog).map(l=>({id:l.id,name:l.name||'ごほうび',shopId:l.shopId,dur:l.dur,left:l.dur-(used[l.id]||0),at:l.end}))
+    .filter(x=>x.left>=1&&!(S.run&&S.run.use===x.id)).sort((a,b)=>a.at-b.at);
+}
+const itemEnd=r=>r.start+r.left*MIN;
+const overMin=(r,now)=>Math.max(0,(now-r.start)/MIN-r.left);
+/* use の無い自由時間は、この変更より前に始めたタイマー（お財布から直接引く） */
+function balance(now){let b=0;for(const l of S.logs)b+=l.pts||0;const r=S.run;if(r&&r.type==='free')b-=r.use?overMin(r,now):(now-r.start)/MIN;return b}
 function tickets(){let n=0;for(const l of S.logs){if(l.item==='ticket')n++;if(l.ticket)n--}if(S.run&&S.run.ticket)n--;return Math.max(0,n)}
 
 /* ---------- 操作 ---------- */
-function startRun(type,cat){
+function startRun(type,cat,use){
   ensureSettings();
   const tk=type==='work'&&$('useTk').checked&&tickets()>0;
   const now=Date.now(),r={type,cat:cat||null,start:now,ticket:!!tk};
-  if(type==='free'){if(balance(now)<=0)r.alarmed=true;prepAlarm()}
+  if(type==='free'){const it=inventory().find(x=>x.id===use);if(!it){toast('そのごほうびは見つかりませんでした');return}
+    r.use=it.id;r.name=it.name;r.left=it.left;prepAlarm(true)}
   write('run',r);
   $('useTk').checked=false;
   window.scrollTo({top:0});
@@ -102,8 +115,12 @@ function stopRun(endAt){
   if(m<1){write('run',null);toast('1分未満なので記録しませんでした');return}
   const id=uid();let e;
   if(r.type==='work'){const c=catOf(r.cat);e={kind:'log',id,type:'work',cat:r.cat,catName:c?c.name:'作業',color:c?c.color:'#888',start:r.start,end:now,min:Math.round(m),fever:Math.round(overlapMin(r.start,now)),ticket:!!r.ticket,pts:workPts(r.cat,r.start,now,r.ticket)}}
+  else if(r.use){const over=Math.round(overMin(r,now)),used=Math.round(Math.min(m,r.left)),debt=Math.round(Math.min(over,Math.max(0,over-Math.max(0,savedBal()))));
+    e={kind:'log',id,type:'free',use:r.use,name:r.name,start:r.start,end:now,min:Math.round(m),used,pts:-over,...(over>0?{over}:{}),...(debt>0?{debt}:{})}}
   else{const debt=Math.round(Math.min(m,Math.max(0,m-Math.max(0,savedBal()))));e={kind:'log',id,type:'free',start:r.start,end:now,min:Math.round(m),pts:-Math.round(m),...(debt>0?{debt}:{})}}
   write(id,e);write('run',null);
+  if(e.use){const rest=Math.round(r.left)-e.used;
+    toast(e.over?r.name+'：'+fmt(e.over)+'オーバー（お財布から -'+fmt(e.over)+(e.debt?'、うち'+fmt(e.debt)+'は前借り':'')+'）':rest>=1?r.name+'を'+fmt(e.used)+'使いました。のこり'+fmt(rest)+'は持ち物に戻しました':r.name+'を使い切りました');return}
   toast(e.pts>=0?'+'+fmt(e.pts)+' 貯まりました':fmt(e.pts)+' 使いました'+(e.debt?'（うち'+fmt(e.debt)+'は前借り）':''));
 }
 function saleOf(ds){
@@ -133,8 +150,9 @@ function buy(key){
   const s=cfg(),info=itemInfo(key);if(!info)return;const now=Date.now();
   if(!s.allowDebt&&balance(now)<info.cost){toast('お財布が足りません');return}
   ensureSettings();const id=uid();const extra={...info.extra};if(key==='fever')extra.feverAt=now;
+  if(extra.item==='shop'){extra.shopId=key;extra.dur=info.orig}
   write(id,{kind:'log',id,type:'buy',name:info.name,start:now,end:now,min:0,pts:-info.cost,...(info.pct?{sale:info.pct}:{}),...extra});
-  toast(key==='fever'?'フィーバー開始！ 30分間です':'お買い上げありがとうございます');
+  toast(key==='fever'?'フィーバー開始！ 30分間です':extra.item==='shop'?'持ち物に入りました。ホームの「ごほうびを使う」から使えます':'お買い上げありがとうございます');
 }
 let sheetKey=null;
 function openSheet(key){
@@ -161,7 +179,8 @@ function renderRuler(now,b){
   $('rPast').style.width=pc(now)+'%';$('rNow').style.left=pc(now)+'%';
   let a,e,color,label,leg;
   if(r&&r.type==='work'){const c=catOf(r.cat);a=Math.max(r.start,t0);e=now;color=c?c.color:'#888';label='+'+fmt(workPts(r.cat,r.start,now,r.ticket));leg=(c?c.name:'作業')+'した時間'}
-  else if(b>0){a=now;e=now+b*MIN;color=r&&b<10?'var(--red)':'var(--avail)';const nx=e>=t0+DAY;label=(nx?'翌':'')+hm(e)+'まで';leg='遊べる時間'}
+  else if(r&&r.use){const end=itemEnd(r);if(end>now){a=now;e=end;color=end-now<10*MIN?'var(--red)':'var(--avail)';label=(end>=t0+DAY?'翌':'')+hm(end)+'まで';leg=r.name}}
+  else if(b>0){a=now;e=now+b*MIN;color=r&&b<10?'var(--red)':'var(--avail)';const nx=e>=t0+DAY;label=(nx?'翌':'')+hm(e)+'まで';leg=r?'遊べる時間':'お財布の時間を全部使うと'}
   if(a===undefined){fill.style.width='0';knob.style.display='none';$('lgFill').style.background='var(--avail)';$('lgText').textContent='遊べる時間';return}
   fill.style.left=pc(a)+'%';fill.style.width=Math.max(0,pc(e)-pc(a))+'%';fill.style.background=color;
   knob.style.display='';knob.style.left=pc(e)+'%';knob.style.borderColor=color;bub.textContent=label;
@@ -183,8 +202,8 @@ function renderHead(){
   const owe=Math.round(-b);
   $('bal').innerHTML=fmtH(b);$('bal').classList.toggle('neg',owe>0);
   renderRuler(now,b);
-  $('balLab').textContent=owe>0?'前借り中':r&&r.type==='free'?'自由時間のこり':'いま使える自由時間';
-  $('cap').textContent=r&&r.type==='work'?hm(r.start)+'から作業中':b>0?(r?hm(now+b*MIN)+'まで遊べます':'いまから使うと'+hm(now+b*MIN)+'まで遊べます'):owe>0?fmt(owe)+'の前借りがあります。作業をすると返せます':'作業をすると自由時間が貯まります';
+  $('balLab').textContent=owe>0?'前借り中':r&&r.type==='free'&&!r.use?'自由時間のこり':'お財布（貯めた時間）';
+  $('cap').textContent=r&&r.type==='work'?hm(r.start)+'から作業中':r&&r.use?r.name+'：'+(itemEnd(r)>now?hm(itemEnd(r))+'まで':fmt(overMin(r,now))+'オーバー中'):owe>0?fmt(owe)+'の前借りがあります。作業をすると返せます':!r&&b>=1?'ショップで'+fmt(b)+'ぶんのごほうびと交換できます':b>0?(r?hm(now+b*MIN)+'まで遊べます':'いまから使うと'+hm(now+b*MIN)+'まで遊べます'):owe>0?fmt(owe)+'の前借りがあります。作業をすると返せます':'作業をすると時間が貯まります';
   const t0=parseD(dstr(now));let w=0,ea=0,sp=0;
   for(const l of S.logs){if((l.end||0)<t0)continue;if(l.type==='work')w+=l.min||0;if(l.pts>0)ea+=l.pts;else sp+=l.pts||0}
   $('tWork').textContent=fmt(w);$('tEarn').textContent='+'+fmt(ea);$('tSpend').textContent=fmt(sp);
@@ -198,16 +217,20 @@ function renderHome(){
   const s=cfg();
   $('catBtns').innerHTML=s.cats.map(c=>`<button class="cat" data-cat="${esc(c.id)}"><span class="ic" style="background:${esc(c.color)}">${SV(ICON.clock)}</span><span><b>${esc(c.name)}</b><small>1時間で ${esc(fmt(60*c.rate))}</small></span></button>`).join('');
   const n=tickets();$('tkRow').style.display=n>0?'flex':'none';$('tkText').textContent='割増チケットを使う（×'+s.ticketMult+'、残り'+n+'枚）';
+  const groups=[];for(const x of inventory()){const g=groups.find(g=>g.name===x.name&&Math.round(g.left)===Math.round(x.left));if(g)g.n++;else groups.push({...x,n:1})}
+  $('useItems').innerHTML=groups.length?groups.map(g=>`<button class="cat item" data-use="${esc(g.id)}"><span class="ic" style="background:var(--avail)">${SV(ICON[iconFor(g.name)])}</span><span><b>${esc(g.name)}</b><small>${g.left<g.dur?'のこり ':''}${esc(fmt(g.left))}${g.n>1?'・'+g.n+'個':''}</small></span></button>`).join(''):'<div class="inv-empty"><span>まだごほうびを持っていません。ショップで買うとここに入ります。</span><a href="#shop">ショップへ</a></div>';
   $('idle').style.display=S.run?'none':'block';
   $('running').style.display=S.run?'block':'none';
   if(S.run){const r=S.run,c=r.type==='work'?catOf(r.cat):null;
-    $('rLabel').innerHTML=`<i style="background:${r.type==='work'?esc(c?c.color:'#888'):'var(--avail)'}"></i>`+esc(r.type==='work'?(c?c.name:'作業')+'中'+(r.ticket?'（割増チケット使用）':''):'自由時間中'+(balance(Date.now())<=-0.5?'（前借り）':''));
-    $('rNote').textContent=r.type==='free'?(cfg().alarmOn?'使い切るとアラームが鳴ります。':'')+'アプリを閉じたり別のアプリに切り替えると、アラームや残り時間の表示は止まります。長く離れるときはスマホのアラームも使ってください。':'';}
+    $('rLabel').innerHTML=`<i style="background:${r.type==='work'?esc(c?c.color:'#888'):'var(--avail)'}"></i>`+esc(r.type==='work'?(c?c.name:'作業')+'中'+(r.ticket?'（割増チケット使用）':''):r.use?r.name+'を使用中'+(overMin(r,Date.now())>=0.5?'（オーバー）':''):'自由時間中'+(balance(Date.now())<=-0.5?'（前借り）':''));
+    $('rNote').textContent=r.type==='free'?(cfg().alarmOn?(r.use?'時間になると':'使い切ると')+'アラームが鳴ります。':'')+'アプリを閉じたり別のアプリに切り替えると、アラームや残り時間の表示は止まります。長く離れるときはスマホのアラームも使ってください。':'';}
   tickRun();renderWeek();
 }
 function tickRun(){
   const r=S.run;if(!r)return;const now=Date.now();$('rClock').textContent=clock(now-r.start);
   if(r.type==='work'){const p=workPts(r.cat,r.start,now,r.ticket);$('rInfo').textContent='いまおわると +'+fmt(p)+(feverNow(now)?'（フィーバー中）':'')}
+  else if(r.use){const left=r.left-(now-r.start)/MIN,b=balance(now);
+    $('rInfo').textContent=left>=1?'のこり '+fmt(left)+'（'+hm(itemEnd(r))+'まで）':left>0?'のこり 1分未満':'オーバー '+(-left<1?'1分未満':fmt(-left))+'（お財布から引かれます'+(b<=-0.5?'・前借り中':'')+'）'}
   else{const b=balance(now);$('rInfo').textContent=b>=1?'のこり '+fmt(b)+'（'+hm(now+b*MIN)+'まで）':b>0?'のこり 1分未満':'前借り中 '+(-b<1?'1分未満':fmt(-b))+'（あとで作業して返します）'}
 }
 function renderWeek(){
@@ -231,8 +254,9 @@ function renderShop(){
   $('sale').className=si?'yes':'no';
   $('sale').innerHTML=si?SV(ICON.tag)+`<span><b>本日のタイムセール：${esc(si.name)}が${si.pct}%OFF</b><small>${esc(fmt(si.orig))} → ${esc(fmt(si.cost))}。今日だけの値段です</small></span>`:'今日はセールなし。セールは不定期で、日によって品物と割引率が変わります。';
   const price=i=>i.pct?`<span class="was">${esc(fmt(i.orig))}</span>${esc(fmt(i.cost))}`:esc(fmt(i.cost));
+  const have={};for(const x of inventory())if(x.shopId)have[x.shopId]=(have[x.shopId]||0)+1;
   $('shopItems').innerHTML=s.shop.map((it,k)=>{const i=itemInfo(it.id),col=PALETTE[k%PALETTE.length],short=!s.allowDebt&&b<i.cost;
-    return `<div class="prod${short?' short':''}${i.pct?' onsale':''}">${i.pct?`<span class="off">${i.pct}%OFF</span>`:''}<span class="ic" style="background:color-mix(in srgb,${col} 16%,transparent);color:${col}">${SV(ICON[iconFor(it.name)])}</span><b>${esc(it.name)}</b><span class="tag num">${price(i)}</span><button data-buy="${esc(it.id)}">${short?'あと'+esc(fmt(i.cost-b)):'買う'}</button></div>`}).join('')||'<p class="note">設定から商品を追加できます。</p>';
+    return `<div class="prod${short?' short':''}${i.pct?' onsale':''}">${i.pct?`<span class="off">${i.pct}%OFF</span>`:''}<span class="ic" style="background:color-mix(in srgb,${col} 16%,transparent);color:${col}">${SV(ICON[iconFor(it.name)])}</span><b>${esc(it.name)}</b><span class="tag num">${price(i)}</span>${have[it.id]?`<span class="have">持っている：${have[it.id]}</span>`:''}<button data-buy="${esc(it.id)}">${short?'あと'+esc(fmt(i.cost-b)):'買う'}</button></div>`}).join('')||'<p class="note">設定から商品を追加できます。</p>';
   const n=tickets();
   const sp=[['ticket','次の作業1回の稼ぎが ×'+s.ticketMult,'ticket',n],['fever','買った瞬間から30分間、作業の稼ぎが ×'+s.feverMult,'flame',0]];
   $('specials').innerHTML=sp.map(([k,d,ic,own])=>{const i=itemInfo(k);return `<div class="t${i.pct?' onsale':''}"><div class="l">${SV(ICON[ic])}<span><b>${i.name}${own?`<span class="own">${own}枚</span>`:''}${i.pct?`<span class="own">${i.pct}%OFF</span>`:''}</b><small>${esc(d)}</small></span></div><div class="r"><span class="num">${price(i)}</span><button data-buy="${k}" ${!s.allowDebt&&b<i.cost?'disabled':''}>買う</button></div></div>`}).join('');
@@ -249,7 +273,7 @@ function renderLog(){
     const ds=dstr(l.end);if(ds!==last){const d=new Date(l.end);html+=`<div class="day">${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）</div>`;last=ds}
     let dot,title;
     if(l.type==='work'){dot=l.color||'#888';title=esc(l.catName||'作業')+' '+esc(fmt(l.min))+(l.fever?`<span class="badge">フィーバー${esc(l.fever)}分</span>`:'')+(l.ticket?'<span class="badge t">割増</span>':'')}
-    else if(l.type==='free'){dot='var(--avail)';title='自由時間 '+esc(fmt(l.min))+(l.debt?`<span class="badge">前借り${esc(fmt(l.debt))}</span>`:'')}
+    else if(l.type==='free'){dot='var(--avail)';title=(l.use?esc(l.name||'ごほうび')+'を使用 ':'自由時間 ')+esc(fmt(l.min))+(l.over?`<span class="badge">オーバー${esc(fmt(l.over))}</span>`:'')+(l.debt?`<span class="badge">前借り${esc(fmt(l.debt))}</span>`:'')}
     else if(l.type==='bonus'){dot='var(--ink)';title='ログインボーナス'+(l.streak?'（'+esc(l.streak)+'日連続）':'')+(l.item==='ticket'?'<span class="badge t">割増チケット</span>':'')}
     else{dot='var(--red)';title=esc(l.item==='fever'?'フィーバーチケット':l.name||'商品')+'を購入'+(l.sale?`<span class="badge">${esc(l.sale)}%OFF</span>`:'')}
     const sub=(l.type==='buy'||l.type==='bonus'?hm(l.end):hm(l.start)+'〜'+hm(l.end))+(l.manual?'・手入力':'')+(l.memo?'・'+esc(l.memo):'');
@@ -312,19 +336,21 @@ $('lrForm').addEventListener('submit',e=>{
 
 /* ---------- 終わった時刻を直す（作業も自由時間も） ---------- */
 /* 自由時間で使い切っていたら、使い切った時刻を最初の候補にする */
-const zeroAt=now=>{const r=S.run;if(!r||r.type!=='free')return null;const b=balance(now);return b<0?Math.max(r.start+MIN,now+b*MIN):null};
+const zeroAt=now=>{const r=S.run;if(!r||r.type!=='free')return null;if(r.use){const end=itemEnd(r);return end<now?Math.max(r.start+MIN,end):null}const b=balance(now);return b<0?Math.max(r.start+MIN,now+b*MIN):null};
 /* 入力欄は分までしか持てないので、最初の候補のままなら秒まで正確な時刻を使う */
 let feDef=null;
 const fixTime=()=>{const v=$('feEnd').value;return feDef&&v===feDef.v?feDef.t:parseDT(v)};
 function updateFix(){
   const r=S.run;if(!r)return;const now=Date.now(),t=fixTime();
-  const c=r.type==='work'?catOf(r.cat):null,name=r.type==='work'?(c?c.name:'作業'):'自由時間';
+  const c=r.type==='work'?catOf(r.cat):null,name=r.type==='work'?(c?c.name:'作業'):r.use?r.name:'自由時間';
   $('feText').textContent='「'+name+'」を '+when(r.start,now)+' に始めました（いまで'+fmt((now-r.start)/MIN)+'）。実際に終わった時刻を選んでください。';
   let note;
   if(!(t>r.start)||t>now+MIN)note='始めた時刻（'+when(r.start,now)+'）から今までの間で選んでください';
   else{const m=(Math.min(t,now)-r.start)/MIN;
     if(m<1)note='1分未満なので記録されません';
     else if(r.type==='work')note='この時刻で記録すると '+fmt(m)+'の作業で +'+fmt(workPts(r.cat,r.start,Math.min(t,now),r.ticket));
+    else if(r.use){const over=Math.max(0,m-r.left),debt=Math.min(over,Math.max(0,over-Math.max(0,savedBal())));
+      note='この時刻で記録すると '+fmt(m)+'使ったことになります'+(over>=1?'。超えた'+fmt(over)+'はお財布から -'+fmt(over)+(debt>=1?'（うち'+fmt(debt)+'は前借り）':''):r.left-m>=1?'。のこり'+fmt(r.left-m)+'は持ち物に戻ります':'')}
     else{const debt=Math.min(m,Math.max(0,m-Math.max(0,savedBal())));note='この時刻で記録すると '+fmt(m)+'の自由時間で -'+fmt(m)+(debt>=1?'（うち'+fmt(debt)+'は前借り）':'')}}
   $('feNote').textContent=note;
 }
@@ -366,15 +392,20 @@ function ring(){
   once();ringT=setInterval(once,1800);
 }
 function stopRing(){clearInterval(ringT);ringT=null;try{if(canVib())navigator.vibrate(0)}catch(e){}}
-async function notifyFreeEnd(){
+async function notifyFreeEnd(r){
   try{if(!('Notification' in window)||Notification.permission!=='granted')return;
-    const opt={body:'ここから先は前借りになります。アプリを開いて「おわり」を押してください。',tag:'timebank-free',renotify:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:[300,150,300,150,600]};
+    const opt={body:(r&&r.use?r.name+'の時間です。続けると超えた分はお財布から引かれます。':'ここから先は前借りになります。')+'アプリを開いて「おわり」を押してください。',tag:'timebank-free',renotify:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:[300,150,300,150,600]};
     const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
     if(reg)await reg.showNotification('自由時間が終わりました',opt);else new Notification('自由時間が終わりました',opt);
   }catch(e){console.warn(e)}
 }
 function updateFreeEnd(){
   const r=S.run;if(!r)return;const now=Date.now(),b=balance(now),z=now+b*MIN;
+  if(r.use){const over=overMin(r,now),d=$('fdDebt');
+    $('fdText').textContent='「'+r.name+'」（'+fmt(r.left)+'）が '+when(itemEnd(r),now)+' に終わりました。続けると、超えた分はお財布から引かれます（足りなければ前借りになります）。';
+    d.textContent='いまのオーバー：'+(over<1?'1分未満':fmt(over))+(b<=-0.5?'（前借り '+fmt(-b)+'）':'');d.classList.toggle('neg',over>=1);
+    $('fdKeep').textContent='このまま続ける';return}
+  $('fdKeep').textContent='前借りで続ける';
   $('fdText').textContent=when(r.start,now)+'から使っていた自由時間が、'+when(Math.min(z,now),now)+'に貯金ぶんを使い切りました。続けると前借りになり、あとで作業して返すことになります。';
   const d=$('fdDebt');d.textContent=b<0?'いまの前借り：'+(-b<1?'1分未満':fmt(-b)):'いまの残り：0分';d.classList.toggle('neg',b<0);
 }
@@ -382,10 +413,10 @@ function checkFree(){
   const r=S.run,dlg=$('freeEnd'),now=Date.now();
   if(dlg.open){if(r&&r.type==='free')updateFreeEnd();else dlg.close();return}
   if(!r||r.type!=='free'||r.alarmed)return;
-  const b=balance(now);if(b>0)return;
+  let over;if(r.use){if((now-r.start)/MIN<r.left)return;over=overMin(r,now)}else{const b=balance(now);if(b>0)return;over=-b}
   write('run',{...r,alarmed:true});
-  const late=-b>3;/* 使い切ってから3分以上たって気づいた（アプリを閉じていた）ときは鳴らさない */
-  if(!late){if(cfg().alarmOn)ring();if(document.hidden)notifyFreeEnd()}
+  const late=over>3;/* 使い切ってから3分以上たって気づいた（アプリを閉じていた）ときは鳴らさない */
+  if(!late){if(cfg().alarmOn)ring();if(document.hidden)notifyFreeEnd(r)}
   for(const id of ['guide','fixEnd','longRun'])if($(id).open)$(id).close();
   closeSheet();updateFreeEnd();dlg.showModal();
 }
@@ -411,11 +442,11 @@ function cleanLog(l){
   if(!l||typeof l!=='object'||typeof l.id!=='string'||!l.id)return null;
   if(!['work','free','bonus','buy'].includes(l.type)||!isNum(l.start)||!isNum(l.end)||!isNum(l.pts))return null;
   const o={...l,kind:'log'};
-  for(const k of ['min','fever','streak','sale','debt'])if(k in o&&!isNum(o[k]))delete o[k];
+  for(const k of ['min','fever','streak','sale','debt','dur','used','over'])if(k in o&&!isNum(o[k]))delete o[k];
   if(!isNum(o.min))o.min=0;
   if('feverAt' in o&&!isNum(o.feverAt))delete o.feverAt;
   if('color' in o&&!isColor(o.color))o.color='#888';
-  for(const k of ['name','catName','memo','cat','item'])if(k in o&&typeof o[k]!=='string')delete o[k];
+  for(const k of ['name','catName','memo','cat','item','use','shopId'])if(k in o&&typeof o[k]!=='string')delete o[k];
   return o;
 }
 /* 書き出したファイル（{app:'timebank',data:{…}}）と、localStorage の中身そのままの形の両方を受け付ける */
@@ -496,12 +527,12 @@ const PAGES=[
     b:'<p>ホームの作業ボタン（「勉強」など）を押すとタイマーが動きます。終わったら<b>「おわり」</b>を押してください。アプリを閉じてもタイマーは止まりません。</p>'+
       `<div class="g-ex">${cfg().cats.map(c=>exRow(`<i style="background:${esc(c.color)}"></i>${esc(c.name)} 1時間`,'+'+esc(fmt(60*c.rate)))).join('')}</div>`+
       '<p class="note" style="margin-top:8px">作業の種類ごとに貯まり方が違います。名前や貯まり方は「設定」で変えられます。</p>'}),
-  ()=>({ic:'play',bg:'var(--avail)',t:'遊ぶときは、使う',
-    b:'<p>休むときは<b>「自由時間をはじめる」</b>を押します。貯めた時間が少しずつ減っていきます。</p>'+
-      '<p>ホームの横長のバーを見ると、<b>今から何時まで遊べるか</b>がひと目でわかります。使い切ると<b>アラーム</b>が鳴り、そのまま続けると<b>前借り</b>になります（あとで作業して返します）。</p>'+
-      `<div class="g-ex">${exRow('2時間貯まっていて、いま20時なら','22:00まで')}</div>`}),
+  ()=>({ic:'play',bg:'var(--avail)',t:'遊ぶときは、ごほうびを買って使う',
+    b:'<p>貯めた時間で、ショップの<b>ごほうび</b>（「ゲーム1時間」など）を買います。買ったものはホームの<b>「ごほうびを使う」</b>に入るので、遊ぶときに押してください。</p>'+
+      `<div class="g-ex">${exRow('「ゲーム1時間」を20時に使うと','21:00まで')}</div>`+
+      '<p style="margin-top:12px">時間になると<b>アラーム</b>が鳴ります。途中でやめたら、残りは持ち物に戻ります。超えて続けた分はお財布から引かれ、足りなければ<b>前借り</b>になります。</p>'}),
   ()=>{const s=cfg();return{ic:'gift',bg:'#7a55e0',t:'続けたくなるおまけ',
-    b:`<div class="g-ex list">${exItem('sun','ログインボーナス','1日1回、ホームで受け取ると +'+esc(fmt(s.bonus))+'。7日続けると割増チケットも')}${exItem('tag','時間商店','貯めた時間で「ゲーム1時間」などのごほうびを買えます。ときどきセールも')}${exItem('flame','フィーバータイム','毎日どこかで30分、作業の稼ぎが'+esc(s.feverMult)+'倍に。いつ来るかはひみつ')}</div>`}},
+    b:`<div class="g-ex list">${exItem('sun','ログインボーナス','1日1回、ホームで受け取ると +'+esc(fmt(s.bonus))+'。7日続けると割増チケットも')}${exItem('tag','タイムセール','日によって、どれかのごほうびやチケットが安くなります。安く買っても遊べる時間は同じ')}${exItem('flame','フィーバータイム','毎日どこかで30分、作業の稼ぎが'+esc(s.feverMult)+'倍に。いつ来るかはひみつ')}</div>`}},
   ()=>({ic:'clock',bg:'#f07a12',t:'付け忘れても大丈夫',
     b:'<p>タイマーを押し忘れたときは、<b>「記録」タブ</b>からあとで時間を入れられます。</p>'+
       '<p>止め忘れたときは、「おわり」の下の<b>「終わった時刻を直す」</b>で、実際に終わった時刻で記録できます。</p>'+
@@ -542,7 +573,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='bonusBtn')claimBonus();
   else if(b.dataset.cat){if(!S.run)startRun('work',b.dataset.cat)}
-  else if(b.id==='freeBtn'){if(S.run)return;prepAlarm(true);if(balance(Date.now())<=0)twoTap(b,()=>startRun('free'),'残高0分です。それでもはじめる');else startRun('free')}
+  else if(b.dataset.use){if(!S.run)startRun('free',null,b.dataset.use)}
   else if(b.id==='rStop')stopRun();
   else if(b.id==='rCancel')twoTap(b,()=>{write('run',null);toast('取り消しました（記録されません）')},'本当に取り消す');
   else if(b.dataset.buy)openSheet(b.dataset.buy);
@@ -565,7 +596,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='rFix')openFix();
   else if(b.id==='feCancel')$('fixEnd').close();
   else if(b.id==='fdStop'){$('freeEnd').close();stopRun()}
-  else if(b.id==='fdKeep'){$('freeEnd').close();toast('前借りで続けます。作業をすると返せます')}
+  else if(b.id==='fdKeep'){$('freeEnd').close();toast(S.run&&S.run.use?'続けます。超えた分はお財布から引かれます':'前借りで続けます。作業をすると返せます')}
   else if(b.id==='fdFix'){$('freeEnd').close();openFix()}
   else if(b.id==='gSkip')$('guide').close();
   else if(b.id==='gPrev')moveGuide(-1);
