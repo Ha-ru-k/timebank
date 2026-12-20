@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>時間の貯金</title>
+<meta name="description" content="勉強や研究、調べもの、就活などをした時間をタイマーで記録して貯め、その分を自由時間として使える個人用アプリ。">
+<meta name="theme-color" content="#eef0f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="時間の貯金">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/app.js" defer></script>
+</head>
+<body>
+
+
+<div class="wrap bar0">
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>時間の貯金</h1>
+  <span id="mode">読み込み中…</span>
+</div>
+
+<nav><div class="wrap"><div class="seg">
+  <a href="#home" data-t="home">ホーム</a><a href="#shop" data-t="shop">ショップ</a><a href="#log" data-t="log">記録</a><a href="#settings" data-t="settings">設定</a>
+</div></div></nav>
+<div id="fever"></div>
+
+<main class="wrap">
+
+<section id="home">
+  <div id="bonus">
+    <div class="bt"><span><b id="bonusTitle">ログインボーナス</b><small id="bonusSub"></small></span><button id="bonusBtn">受け取る</button></div>
+    <div class="streak" id="streak"></div>
+  </div>
+  <div class="balcard">
+    <div class="ballab" id="balLab">いま使える自由時間</div>
+    <div id="bal" class="num"><span class="n">0</span><span class="u">分</span></div>
+    <div id="cap"></div>
+    <div class="ruler" aria-hidden="true">
+      <div class="rtrack"><div id="rPast"></div><div id="rFill"></div><div id="rNow"></div><div id="rKnob"><span id="rBub"></span></div></div>
+      <div class="rlabels"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
+      <div class="rlegend"><span><i id="lgFill" style="background:var(--avail)"></i><em id="lgText" style="font-style:normal">遊べる時間</em></span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--sub) 40%,transparent) 0 3px,transparent 3px 6px)"></i>過ぎた時間</span></div>
+    </div>
+  </div>
+
+  <div id="idle">
+    <h2>何をはじめる？</h2>
+    <div class="cats" id="catBtns"></div>
+    <label class="tk" id="tkRow" style="display:none"><input type="checkbox" id="useTk"><span id="tkText"></span></label>
+    <button id="freeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>自由時間をはじめる</button>
+    <p class="note">押すとタイマーが動きます。アプリを閉じても止まりません。</p>
+  </div>
+  <div id="running">
+    <div id="rLabel"></div>
+    <div id="rClock" class="num">0:00:00</div>
+    <div id="rInfo"></div>
+    <div id="rBtns"><button id="rStop">おわり</button><button id="rCancel">取り消す</button></div>
+  </div>
+  <div class="stats">
+    <div><span>今日の作業</span><b id="tWork" class="num">0分</b></div>
+    <div><span>貯めた</span><b id="tEarn" class="num">+0分</b></div>
+    <div><span>使った</span><b id="tSpend" class="num">0分</b></div>
+  </div>
+  <div id="fevhint"></div>
+
+  <h2>この1週間の作業</h2>
+  <div class="bars" id="week"></div>
+</section>
+
+<section id="shop">
+  <div class="store">
+    <div class="awning"></div><div class="scallop"></div>
+    <div class="front">
+      <div class="sign"><small>ごほうび専門店</small>時間商店</div>
+      <div class="wallet"><span>お財布</span><b id="wallet" class="num">0分</b></div>
+    </div>
+  </div>
+  <div id="sale"></div>
+  <h2>商品</h2>
+  <div class="shelf" id="shopItems"></div>
+  <p class="note">商品と値段は設定で変えられます。</p>
+  <h2>チケット売り場</h2>
+  <div class="tix" id="specials"></div>
+</section>
+
+<section id="log">
+  <h2>あとから記録する</h2>
+  <div class="panel">
+  <form class="manual" id="mForm">
+    <label>種類<select id="mType"><option value="work">作業</option><option value="free">自由時間</option></select></label>
+    <label>カテゴリ<select id="mCat"></select></label>
+    <label>時間（分）<input id="mMin" type="number" min="1" max="1440" inputmode="numeric" required></label>
+    <label>日付<input id="mDate" type="date" required></label>
+    <label class="full">メモ（なくてもOK）<input id="mMemo" type="text" maxlength="60"></label>
+    <button type="submit">記録する</button>
+  </form>
+  </div>
+  <p class="note">タイマーを付け忘れたとき用です。手で入れた作業にはフィーバーや割増チケットはつきません。</p>
+  <h2>これまでの記録</h2>
+  <div id="logList"></div>
+</section>
+
+<section id="settings">
+  <h2>作業の種類とレート</h2>
+  <p class="note">レートは「作業1分が自由時間何分になるか」です。1.2なら1時間で72分。気が重い作業ほど高くすると手をつけやすくなります。</p>
+  <div class="panel">
+    <div class="colhead"><span>名前</span><span>レート</span><span></span></div>
+    <div id="sCats"></div>
+    <button class="add" id="addCat">種類を追加</button>
+  </div>
+  <h2>ルール</h2>
+  <div class="panel" id="sRules"></div>
+  <h2>ショップの商品</h2>
+  <div class="panel">
+    <div class="colhead"><span>商品</span><span>値段（分）</span><span></span></div>
+    <div id="sShop"></div>
+    <button class="add" id="addShop">商品を追加</button>
+  </div>
+  <h2 id="data">データ</h2>
+  <div class="panel">
+    <p class="dinfo" id="dInfo"></p>
+    <div class="dbtns">
+      <button id="exportBtn">書き出す</button>
+      <button id="importBtn">読み込む</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <button class="add" id="undoImport" hidden>読み込む前のデータに戻す</button>
+  </div>
+  <p class="note">データはこの端末のブラウザの中にだけ保存されます。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておいてください。書き出したファイルは別の端末で読み込めます。</p>
+</section>
+
+</main>
+
+<div id="veil"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="rcH">
+  <div class="receipt">
+    <div class="rc-h" id="rcH">時間商店</div>
+    <div class="rc-d" id="rcD"></div>
+    <div class="rc-l"><span id="rcName"></span><span id="rcPrice" class="num"></span></div>
+    <hr class="rc-hr">
+    <div class="rc-l"><span>お財布</span><span id="rcBefore" class="num"></span></div>
+    <div class="rc-l big"><span>お会計後</span><span id="rcAfter" class="num"></span></div>
+    <p id="rcNote"></p>
+  </div>
+  <div class="rc-b"><button id="rcCancel">やめる</button><button id="rcOk">購入する</button></div>
+</div>
+<dialog id="longRun" class="dlg" aria-labelledby="lrH">
+  <h3 id="lrH">作業タイマーが長く動いています</h3>
+  <p id="lrText"></p>
+  <div class="dlg-b">
+    <button id="lrKeep">まだ作業中</button>
+    <button id="lrStop" class="pri">いま終える</button>
+  </div>
+  <form class="lr-fix" id="lrForm">
+    <label for="lrEnd">止め忘れたなら、おわった時刻</label>
+    <div class="lr-row"><input type="datetime-local" id="lrEnd" required><button type="submit">この時刻で記録</button></div>
+    <p class="note" id="lrNote"></p>
+  </form>
+</dialog>
+
+<dialog id="importDlg" class="dlg" aria-labelledby="imH">
+  <h3 id="imH">データを読み込む</h3>
+  <p id="imText"></p>
+  <div class="dlg-col">
+    <button id="imMerge" class="pri">記録を合わせる</button>
+    <button id="imReplace">今のデータを置き換える</button>
+    <button id="imCancel" class="ghost">やめる</button>
+  </div>
+  <p class="note">「合わせる」は今の設定を残したまま、ファイルにしかない記録を追加します。「置き換える」はファイルの中身で全部入れ替えます。どちらでも、直前の状態に1回だけ戻せます。</p>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+</body>
+</html>
