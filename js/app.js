@@ -511,7 +511,7 @@ const SFX={
 };
 /* ---------- 効果音は <audio> 要素で鳴らす ----------
    iPhone では Web Audio だと「再生中」の表示だけ出て無音になることがあるため。
-   <audio> ならマナーモードでも鳴る。合成音は最初に一度だけ WAV に書き出しておく */
+   <audio> ならマナーモードでも鳴る */
 const END_SOUNDS=[['chest','宝箱が開く音','sounds/chest.mp3'],['pachinko','パチンコの当たり','sounds/pachinko.mp3'],['kakutei','確定演出','sounds/kakutei.wav'],['synth','アプリの音（ドン＋ファンファーレ）',null]];
 /* iPhone は <audio> を同時に1つしか鳴らせず、別の <audio> を鳴らすと前のが止まる。
    音ごとに要素を作ると、解禁のための無音再生が本物の音を止めてしまい「鳴ったり鳴らなかったり」になるので、
@@ -543,24 +543,16 @@ function wav(buf){const d=buf.getChannelData(0),n=d.length,ab=new ArrayBuffer(44
   v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7fff,true)}
   return ab}
-const SYN_LEN={coin:.7,small:.9,win:2,big:3.8};
-function renderSynth(){
-  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!O)return;
-  for(const k in SYN_LEN){if(SRC[k])continue;
-    const sr=44100,oc=new O(1,Math.ceil(sr*SYN_LEN[k]),sr),keep=actx,kb=sfxBus;
-    actx=oc;sfxBus=null;try{SFX[k](0)}catch(e){console.warn(e)}finally{actx=keep;sfxBus=kb}
-    new Promise((ok,ng)=>{oc.oncomplete=e=>ok(e.renderedBuffer);try{const r=oc.startRendering();if(r&&r.then)r.then(ok,ng)}catch(e){ng(e)}})
-      .then(b=>{SRC[k]=URL.createObjectURL(new Blob([wav(b)],{type:'audio/wav'}))})
-      .catch(e=>console.warn(e));
-  }
-}
+/* アプリの合成音は、iPhone の中で作るとまれに砂嵐のような音になるので、
+   前もって WAV に書き出したもの（sounds/sfx-*.wav）を鳴らす */
+const SYN_FILES={coin:'sounds/sfx-coin.wav',small:'sounds/sfx-small.wav',win:'sounds/sfx-win.wav',big:'sounds/sfx-big.wav'};
 function loadSounds(){
   SRC.silent=URL.createObjectURL(new Blob([wav({getChannelData:()=>new Float32Array(2205),sampleRate:22050})],{type:'audio/wav'}));
   /* ファイルは先に取っておく（Service Worker のキャッシュにも入る） */
   for(const [k,,url] of END_SOUNDS)if(url){SRC[k]=url;fetch(url).catch(()=>{})}
-  renderSynth();
+  for(const k in SYN_FILES){SRC[k]=SYN_FILES[k];fetch(SYN_FILES[k]).catch(()=>{})}
 }
-/* 合成音の書き出しが間に合わないときだけ、Web Audio でその場で鳴らす */
+/* <audio> が使えないときだけ、Web Audio でその場で鳴らす */
 function liveSfx(name){prepAlarm();if(!actx)return;const go=()=>{try{SFX[name](actx.currentTime)}catch(e){console.warn(e)}};
   if(actx.state==='running')go();else actx.resume().then(go).catch(()=>{})}
 function sfx(name){if(!cfg().soundOn)return;if(!playSnd(name))liveSfx(name)}
