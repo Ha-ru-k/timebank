@@ -33,7 +33,7 @@ const iconFor=n=>/動画|SNS|YouTube|配信|スマホ/i.test(n)?'play':/昼寝|�
 
 const DEF={
   cats:[{id:'res',name:'研究',rate:1,color:'#2f5bd3'},{id:'study',name:'勉強',rate:1,color:'#13997a'},{id:'look',name:'調べもの',rate:0.8,color:'#7a55e0'},{id:'job',name:'就活',rate:1.2,color:'#f07a12'}],
-  bonus:30,longRunH:3,alarmOn:true,soundOn:true,repayPct:50,loanBase:30,loanPerLv:30,payoffBonus:10,saleOn:true,startDate:null,ticketCost:60,ticketMult:1.5,feverOn:true,feverMult:2,feverTicketCost:90,allowDebt:false,
+  bonus:30,longRunH:3,alarmOn:true,soundOn:true,endSound:'chest',repayPct:50,loanBase:30,loanPerLv:30,payoffBonus:10,saleOn:true,startDate:null,ticketCost:60,ticketMult:1.5,feverOn:true,feverMult:2,feverTicketCost:90,allowDebt:false,
   shop:[{id:'s1',name:'動画・SNS 30分',cost:30},{id:'s2',name:'昼寝',cost:30},{id:'s3',name:'ゲーム1時間',cost:60},{id:'s4',name:'映画1本',cost:120},{id:'s5',name:'まる一日オフ',cost:480}]
 };
 
@@ -153,20 +153,19 @@ function stopRun(endAt){
   write(id,e);write('run',null);
   if(e.use){const rest=Math.round(r.left)-e.used,L=book(0).loan;
     toast(e.over?r.name+'：'+fmt(e.over)+'オーバー。借入になりました（借入 '+fmt(L)+(L>loanCap()?'・上限超え':'')+'）':rest>=1?r.name+'を'+fmt(e.used)+'使いました。のこり'+fmt(rest)+'は持ち物に戻しました':r.name+'を使い切りました');return}
-  if(e.type==='work'){const big=afterEarn(prev);
-    if(!big)sfx(e.pts>=60?'big':e.pts>=15?'win':'small');
+  if(e.type==='work'){endSound(e.pts);afterEarn(prev,true);
     toast('+'+fmt(e.pts)+' 貯まりました'+(e.repay?'（うち'+fmt(e.repay)+'は返済）':''),3600);return}
   toast(fmt(e.pts)+' 使いました'+(e.debt?'（うち'+fmt(e.debt)+'は借入）':''));
 }
 /* 作業を記録したり返済したあとに、完済とレベルアップを確かめてお祝いする */
 const snap=()=>({lv:level().n,loan:book(0).base.loan});
-function afterEarn(prev){
+function afterEarn(prev,quiet){
   const now=Date.now(),lv=level().n,lines=[];
   if(prev.loan>=0.5&&book(0).base.loan<0.5){const bp=Math.max(0,Math.round(+cfg().payoffBonus||0));
     if(bp>0){const id='payoff-'+uid();write(id,{kind:'log',id,type:'bonus',name:'完済ボーナス',payoff:true,start:now+1,end:now+1,min:0,pts:bp})}
     lines.push(['借入を完済しました！',bp>0?'完済ボーナス +'+fmt(bp)+' をお財布に入れました':'おつかれさまでした'])}
   if(lv>prev.lv)lines.push(['レベルアップ！ Lv.'+lv+'「'+lvTitle(lv)+'」','借りられる上限が '+fmt(loanCap(prev.lv))+' → '+fmt(loanCap(lv))+' になりました']);
-  if(lines.length)celebrate(lines);
+  if(lines.length)celebrate(lines,quiet);
   return lines.length>0;
 }
 function repayNow(){
@@ -176,8 +175,8 @@ function repayNow(){
   write(id,{kind:'log',id,type:'repay',name:'返済',start:now,end:now,min:0,pts:0,amt:a});
   if(!afterEarn(prev)){sfx('coin');toast(fmt(a)+' 返しました（のこりの借入 '+fmt(book(0).base.loan)+'）')}
 }
-function celebrate(lines){
-  sfx('big');
+function celebrate(lines,quiet){
+  if(!quiet)sfx('big');
   const d=$('yay');$('yayT').textContent=lines.length>1?'おめでとう！':lines[0][0];
   $('yayB').innerHTML=lines.map(([t,s])=>`<div>${lines.length>1?`<b>${esc(t)}</b>`:''}<span>${esc(s)}</span></div>`).join('');
   if(!d.open)d.showModal();
@@ -217,7 +216,7 @@ function canBuy(cost,now){
 function buy(key){
   const s=cfg(),info=itemInfo(key);if(!info)return;const now=Date.now();
   const cb=canBuy(info.cost,now);if(!cb.ok){toast(cb.why==='loan'?'借入が上限を超えています。返すまで買えません':cb.why==='cap'?'借りられる上限を超えてしまいます':'お財布が足りません');return}
-  ensureSettings();sfx('coin');const id=uid();const extra={...info.extra};if(key==='fever')extra.feverAt=now;
+  ensureSettings();if(Date.now()-coinAt>1500)sfx('coin');coinAt=0;const id=uid();const extra={...info.extra};if(key==='fever')extra.feverAt=now;
   if(extra.item==='shop'){extra.shopId=key;extra.dur=info.orig}
   write(id,{kind:'log',id,type:'buy',name:info.name,start:now,end:now,min:0,pts:-info.cost,...(info.pct?{sale:info.pct}:{}),...extra});
   toast(key==='fever'?'フィーバー開始！ 30分間です':extra.item==='shop'?'持ち物に入りました。ホームの「ごほうびを使う」から使えます':'お買い上げありがとうございます');
@@ -387,6 +386,7 @@ function renderSettings(){
     num('loanPerLv','レベルが1上がるごとに増える上限（分）',s.loanPerLv,'min="0" max="600"'),
     num('payoffBonus','完済ボーナス（分）',s.payoffBonus,'min="0" max="600"'),
     chk('soundOn','作業のおわりや買い物で効果音を鳴らす',s.soundOn),
+    `<label class="opt"><span>作業のおわりの音</span><span class="snd"><select data-k="endSound">${END_SOUNDS.map(([k,n])=>`<option value="${k}" ${k===s.endSound?'selected':''}>${esc(n)}</option>`).join('')}</select><button type="button" id="sndTry">試す</button></span></label>`,
     chk('alarmOn','自由時間が終わったら音とバイブで知らせる',s.alarmOn),
     num('longRunH','作業タイマーが何時間を超えたら確認するか（0で確認しない）',s.longRunH,'step="0.5" min="0" max="24"')
   ].join('')+'<p class="note">ログインボーナスはホームで1日1回受け取れます。7日連続で受け取ると割増チケットも1枚もらえます。</p>';
@@ -465,12 +465,14 @@ let actx=null,ringT=null;
 /* 音はユーザーが触ったときにしか準備できないので、自由時間を始めるときなどに準備しておく */
 function prepAlarm(askNotify){
   try{const C=window.AudioContext||window.webkitAudioContext;
-    if(C&&!actx){actx=new C();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+    if(C&&!actx){actx=new C({latencyHint:'interactive'});try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}loadSounds()}
     if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});
   }catch(e){console.warn(e)}
   if(askNotify)try{if(cfg().alarmOn&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})}catch(e){}
 }
-addEventListener('pointerdown',()=>prepAlarm(),true);
+/* 「買う」は指が触れた瞬間に音を出す（離したときの click まで待つと遅く感じる） */
+let coinAt=0;
+addEventListener('pointerdown',e=>{prepAlarm();const b=e.target.closest&&e.target.closest('#rcOk');if(b&&!b.disabled){coinAt=Date.now();sfx('coin')}},true);
 function beep(t,f){const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.26);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+0.3)}
 /* ---------- 効果音（Web Audio で合成。音源ファイルは使わない） ---------- */
 let sfxBus=null;
@@ -491,7 +493,7 @@ function pah(t,fs,d,v){for(const fq of fs)for(const dt of [-4,4]){const o=actx.c
 function sparkle(t,n){const ps=[2093,2349,2637,3136,3520,4186];for(let i=0;i<n;i++)tone(t+i*.06,ps[Math.floor(Math.random()*ps.length)],.18,'triangle',.08)}
 const C5=523.25,E5=659.25,G5=783.99,C6=1046.5,E6=1318.5,G6=1568;
 const SFX={
-  coin:t=>{tone(t,1976,.09,'square',.13);tone(t+.08,2637,.5,'square',.13)},
+  coin:t=>{tone(t,2637,.5,'square',.13);tone(t,1976,.06,'square',.1);tone(t+.05,3951,.35,'triangle',.06)},
   small:t=>{don(t,.7);tone(t+.12,G5,.1,'square',.12);tone(t+.22,C6,.35,'square',.12)},
   win:t=>{don(t);don(t+.18,.8);[C5,E5,G5].forEach((f,i)=>tone(t+.36+i*.08,f*2,.12,'square',.1));pah(t+.6,[C5,E5,G5,C6],.9);sparkle(t+.7,6)},
   big:t=>{don(t);don(t+.12,.7);don(t+.24,.8);don(t+.42,1.1);
@@ -500,8 +502,30 @@ const SFX={
 };
 function sfx(name){
   if(!cfg().soundOn)return;prepAlarm();if(!actx)return;
-  const go=()=>{try{SFX[name](actx.currentTime+.03)}catch(e){console.warn(e)}};
+  const go=()=>{try{SFX[name](actx.currentTime)}catch(e){console.warn(e)}};
   if(actx.state==='running')go();else actx.resume().then(go).catch(()=>{});
+}
+/* 作業のおわりに鳴らす音（設定で選ぶ）。音のファイルは最初に一度だけ読み込んで、すぐ鳴らせるようにしておく */
+const END_SOUNDS=[['chest','宝箱が開く音','sounds/chest.mp3'],['pachinko','パチンコの当たり','sounds/pachinko.mp3'],['kakutei','確定演出','sounds/kakutei.wav'],['synth','アプリの音（ドン＋ファンファーレ）',null]];
+const sndBuf={};
+function loadSounds(){
+  if(!actx)return;
+  for(const [k,,url] of END_SOUNDS)if(url&&!sndBuf[k])sndBuf[k]=fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+    .then(a=>new Promise((ok,ng)=>actx.decodeAudioData(a,ok,ng))).catch(e=>{console.warn(e);delete sndBuf[k];return null});
+}
+function playFile(k){
+  const p=sndBuf[k]||(loadSounds(),sndBuf[k]);if(!p)return false;
+  p.then(buf=>{if(!buf)return;const go=()=>{const s=actx.createBufferSource(),g=actx.createGain();g.gain.value=.9;s.buffer=buf;s.connect(g).connect(actx.destination);s.start()};
+    if(actx.state==='running')go();else actx.resume().then(go).catch(()=>{})});
+  return true;
+}
+/* 作業のおわり：選んだ音を鳴らす。「アプリの音」なら稼いだ量で派手さを変える */
+function endSound(pts,k){
+  const s=cfg();if(!s.soundOn&&!k)return;prepAlarm();if(!actx)return;
+  k=k||s.endSound;const f=END_SOUNDS.find(x=>x[0]===k);
+  if(f&&f[2]&&playFile(k))return;
+  const name=pts>=60?'big':pts>=15?'win':'small';
+  if(actx.state==='running')SFX[name](actx.currentTime);else actx.resume().then(()=>SFX[name](actx.currentTime)).catch(()=>{});
 }
 /* バイブは、ページを開いてから一度でも画面に触れていないと使えない */
 const canVib=()=>!!navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive);
@@ -726,6 +750,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='fdKeep'){$('freeEnd').close();toast('続けます。超えた分は借入になり、作業をすると返せます')}
   else if(b.id==='fdFix'){$('freeEnd').close();openFix()}
   else if(b.id==='repayBtn')repayNow();
+  else if(b.id==='sndTry'){const v=document.querySelector('[data-k=endSound]');endSound(60,v?v.value:null)}
   else if(b.id==='yayOk')$('yay').close();
   else if(b.id==='gSkip')$('guide').close();
   else if(b.id==='gPrev')moveGuide(-1);

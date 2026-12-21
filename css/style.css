@@ -266,3 +266,6 @@ form.manual button{grid-column:1/-1;background:var(--ink);color:var(--bg)}
 #yayB span{display:block;color:var(--sub);font-weight:700;font-size:14px}
 #yayOk{margin-top:16px;width:100%;min-height:48px;background:var(--red);color:#fff}
 @keyframes yaySpin{from{transform:scale(.2) rotate(-180deg);opacity:0}to{transform:none;opacity:1}}
+.snd{display:flex;gap:6px;align-items:center;flex:none}
+.snd select{max-width:11em}
+.snd button{min-height:36px;padding:0 12px;background:var(--bg)}

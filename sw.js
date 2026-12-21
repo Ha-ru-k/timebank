@@ -2,7 +2,7 @@
  * アプリ本体はネット優先（つながっていれば常に最新、3秒待っても来なければ保存済みを使う）。
  * Google Fonts は保存済み優先（オフラインでも同じ見た目、取れなければ端末のフォント）。
  * ファイルを増やしたら SHELL に足し、VERSION を上げてください。 */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'timebank-' + VERSION;
 const FONT_CACHE = 'timebank-fonts';
 const SHELL = [
@@ -15,7 +15,10 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png'
+  'icons/apple-touch-icon.png',
+  'sounds/chest.mp3',
+  'sounds/pachinko.mp3',
+  'sounds/kakutei.wav'
 ];
 
 self.addEventListener('install', e => {
