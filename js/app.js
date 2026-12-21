@@ -1,4 +1,4 @@
-/* 時間の貯金 — データはこの端末の localStorage にだけ保存する */
+/* 時間銀行 — データはこの端末の localStorage にだけ保存する */
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
@@ -661,7 +661,7 @@ async function pickedFile(file){
   if(!file)return;
   let raw;try{raw=JSON.parse(await file.text())}catch(e){toast('ファイルを読めませんでした（JSONではないようです）');return}
   const p=parseImport(raw);
-  if(!p){toast('「時間の貯金」のデータではないようです');return}
+  if(!p){toast('「時間銀行」のデータではないようです');return}
   pendingImport=p;
   const ids=new Set(S.logs.map(l=>l.id)),fresh=p.logs.filter(l=>!ids.has(l.id)).length;
   const ends=p.logs.map(l=>l.end).sort((a,b)=>a-b);
@@ -711,7 +711,7 @@ function installHtml(){
   return '<p>パソコンでは、アドレスバーの右にあるインストールボタンからアプリとして入れられます。スマホで使うときは、このページをスマホで開いてください。</p>';
 }
 const PAGES=[
-  ()=>{const c=cfg().cats[0];return{ic:'clock',bg:'var(--red)',t:'「時間の貯金」へようこそ',
+  ()=>{const c=cfg().cats[0];return{ic:'clock',bg:'var(--red)',t:'「時間銀行」へようこそ',
     b:'<p>勉強や作業をした時間を<b>貯金</b>して、その分だけ<b>自由時間</b>として使うアプリです。がんばった分だけ、気持ちよく休めます。</p>'+
       `<div class="g-ex">${exRow(esc(c?c.name:'作業')+'を1時間すると','自由時間 +'+esc(fmt(60*(c?c.rate:1))))}</div>`}},
   ()=>({ic:'clock',bg:'#13997a',t:'作業したら、貯まる',
