@@ -465,14 +465,29 @@ let actx=null,ringT=null;
 /* 音はユーザーが触ったときにしか準備できないので、自由時間を始めるときなどに準備しておく */
 function prepAlarm(askNotify){
   try{const C=window.AudioContext||window.webkitAudioContext;
-    if(C&&!actx){actx=new C({latencyHint:'interactive'});try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}loadSounds()}
-    if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});
+    if(C&&!actx){setSession();try{actx=new C({latencyHint:'interactive'})}catch(e){actx=new C()}loadSounds()}
+    /* iPhone では、アプリを裏に回すと 'interrupted' になる。'suspended' 以外も起こし直す */
+    if(actx&&actx.state!=='running')actx.resume().catch(()=>{});
   }catch(e){console.warn(e)}
   if(askNotify)try{if(cfg().alarmOn&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})}catch(e){}
 }
-/* 「買う」は指が触れた瞬間に音を出す（離したときの click まで待つと遅く感じる） */
+/* iPhone：マナーモード（消音スイッチ）でも効果音が鳴るように、音楽再生と同じ扱いにする（iOS 17 以降） */
+function setSession(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}}
+setSession();
+/* iPhone の Safari は、指を「離した」とき（touchend / click）でないと音を解禁しない。
+   触れた瞬間（pointerdown）だけでは解禁されず、ずっと無音のままになるので、離したときにも起こす。
+   無音のごく短い音を1回鳴らすのが、iPhone で確実に解禁するやり方 */
+function unlockAudio(){
+  prepAlarm();if(!actx)return;
+  try{const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start(0)}catch(e){}
+}
+addEventListener('touchend',unlockAudio,true);
+addEventListener('click',unlockAudio,true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
+/* 「買う」は指が触れた瞬間に音を出す（離したときの click まで待つと遅く感じる）。
+   まだ音が解禁されていないとき（開いて最初のタップなど）は、click のときに鳴らす */
 let coinAt=0;
-addEventListener('pointerdown',e=>{prepAlarm();const b=e.target.closest&&e.target.closest('#rcOk');if(b&&!b.disabled){coinAt=Date.now();sfx('coin')}},true);
+addEventListener('pointerdown',e=>{prepAlarm();const b=e.target.closest&&e.target.closest('#rcOk');if(b&&!b.disabled&&actx&&actx.state==='running'&&cfg().soundOn){coinAt=Date.now();sfx('coin')}},true);
 function beep(t,f){const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.26);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+0.3)}
 /* ---------- 効果音（Web Audio で合成。音源ファイルは使わない） ---------- */
 let sfxBus=null;
