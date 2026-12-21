@@ -472,19 +472,16 @@ function prepAlarm(askNotify){
   if(askNotify)try{if(cfg().alarmOn&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})}catch(e){}
 }
 /* iPhone の Safari は、指を「離した」とき（touchend / click）でないと音を解禁しない。
-   アラーム用の Web Audio はここで起こしておく */
-function unlockAudio(){
-  prepAlarm();
-  if(actx)try{const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start(0)}catch(e){}
-  unlockSnd();
-}
+   効果音用の <audio> をそのときに一度だけ解禁しておく（Web Audio はここでは触らない：
+   Web Audio と <audio> を同時に動かすと、iPhone ではどちらかが黙ることがある） */
+function unlockAudio(){unlockSnd()}
 addEventListener('touchend',unlockAudio,true);
 addEventListener('click',unlockAudio,true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 /* 「買う」は指が触れた瞬間に音を出す（離したときの click まで待つと遅く感じる）。
    まだ音が解禁されていないとき（開いて最初のタップなど）は、click のときに鳴らす */
 let coinAt=0;
-addEventListener('pointerdown',e=>{prepAlarm();const b=e.target.closest&&e.target.closest('#rcOk');if(b&&!b.disabled&&cfg().soundOn&&SND.coin&&SND.coin.unlocked){coinAt=Date.now();sfx('coin')}},true);
+addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#rcOk');if(b&&!b.disabled&&cfg().soundOn&&playerOK&&SRC.coin){coinAt=Date.now();sfx('coin')}},true);
 function beep(t,f){const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.26);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+0.3)}
 /* ---------- 効果音（Web Audio で合成。音源ファイルは使わない） ---------- */
 let sfxBus=null;
@@ -516,25 +513,28 @@ const SFX={
    iPhone では Web Audio だと「再生中」の表示だけ出て無音になることがあるため。
    <audio> ならマナーモードでも鳴る。合成音は最初に一度だけ WAV に書き出しておく */
 const END_SOUNDS=[['chest','宝箱が開く音','sounds/chest.mp3'],['pachinko','パチンコの当たり','sounds/pachinko.mp3'],['kakutei','確定演出','sounds/kakutei.wav'],['synth','アプリの音（ドン＋ファンファーレ）',null]];
-const SND={};let sndMsg='';
-function sndEl(k,url){
-  const el=new Audio();el.preload='auto';el.setAttribute('playsinline','');el.src=url;
-  const s=SND[k]={el,unlocked:false,want:false,err:false};
-  el.addEventListener('error',()=>{s.err=true;sndState()});
+/* iPhone は <audio> を同時に1つしか鳴らせず、別の <audio> を鳴らすと前のが止まる。
+   音ごとに要素を作ると、解禁のための無音再生が本物の音を止めてしまい「鳴ったり鳴らなかったり」になるので、
+   再生する要素は1つだけにして、鳴らす音（src）を差し替える */
+const SRC={};let sndMsg='',player=null,playerOK=false,played=0;
+function getPlayer(){
+  if(player)return player;
+  const el=player=new Audio();el.preload='auto';el.setAttribute('playsinline','');
   el.addEventListener('playing',()=>{if(!el.muted){sndMsg='ok';sndState()}});
-  try{el.load()}catch(e){}return s;
+  el.addEventListener('error',()=>{if(el.dataset.k&&el.dataset.k!=='silent'){sndMsg='load';sndState()}});
+  return el;
 }
-/* 指を離したときに、まだ鳴らしたことのない音を無音で一瞬だけ再生しておく（iPhone はこれで後から自由に鳴らせる） */
 function unlockSnd(){
-  for(const k in SND){const s=SND[k];if(s.unlocked||!s.el)continue;s.unlocked=true;if(s.want)continue;
-    const el=s.el;el.muted=true;const p=el.play();
-    const back=()=>{if(!s.want){try{el.pause();el.currentTime=0}catch(e){}}el.muted=false};
-    if(p&&p.then)p.then(back,()=>{s.unlocked=false;el.muted=false});else back()}
+  if(playerOK)return;const el=getPlayer(),n=played;
+  if(!el.dataset.k){el.src=SRC.silent;el.dataset.k='silent'}
+  el.muted=true;const p=el.play();
+  const done=()=>{playerOK=true;if(played===n){try{el.pause()}catch(e){}}el.muted=false};
+  if(p&&p.then)p.then(done,()=>{el.muted=false});else done();
 }
 function playSnd(k){
-  const s=SND[k];if(!s||!s.el)return false;const el=s.el;s.want=true;s.unlocked=true;
-  try{el.muted=false;el.pause();el.currentTime=0}catch(e){}
-  const p=el.play();if(p&&p.catch)p.catch(e=>{sndMsg=e&&e.name||'error';sndState()});
+  const url=SRC[k];if(!url)return false;const el=getPlayer();played++;el.muted=false;
+  if(el.dataset.k!==k){el.src=url;el.dataset.k=k}else{try{el.pause();el.currentTime=0}catch(e){}}
+  const p=el.play();if(p&&p.then)p.then(()=>{playerOK=true},e=>{sndMsg=e&&e.name||'error';sndState()});
   return true;
 }
 function wav(buf){const d=buf.getChannelData(0),n=d.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab),sr=buf.sampleRate;
@@ -546,15 +546,20 @@ function wav(buf){const d=buf.getChannelData(0),n=d.length,ab=new ArrayBuffer(44
 const SYN_LEN={coin:.7,small:.9,win:2,big:3.8};
 function renderSynth(){
   const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!O)return;
-  for(const k in SYN_LEN){if(SND[k])continue;SND[k]={pending:true};
+  for(const k in SYN_LEN){if(SRC[k])continue;
     const sr=44100,oc=new O(1,Math.ceil(sr*SYN_LEN[k]),sr),keep=actx,kb=sfxBus;
     actx=oc;sfxBus=null;try{SFX[k](0)}catch(e){console.warn(e)}finally{actx=keep;sfxBus=kb}
     new Promise((ok,ng)=>{oc.oncomplete=e=>ok(e.renderedBuffer);try{const r=oc.startRendering();if(r&&r.then)r.then(ok,ng)}catch(e){ng(e)}})
-      .then(b=>{sndEl(k,URL.createObjectURL(new Blob([wav(b)],{type:'audio/wav'})))})
-      .catch(e=>{console.warn(e);delete SND[k]});
+      .then(b=>{SRC[k]=URL.createObjectURL(new Blob([wav(b)],{type:'audio/wav'}))})
+      .catch(e=>console.warn(e));
   }
 }
-function loadSounds(){for(const [k,,url] of END_SOUNDS)if(url&&!SND[k])sndEl(k,url);renderSynth()}
+function loadSounds(){
+  SRC.silent=URL.createObjectURL(new Blob([wav({getChannelData:()=>new Float32Array(2205),sampleRate:22050})],{type:'audio/wav'}));
+  /* ファイルは先に取っておく（Service Worker のキャッシュにも入る） */
+  for(const [k,,url] of END_SOUNDS)if(url){SRC[k]=url;fetch(url).catch(()=>{})}
+  renderSynth();
+}
 /* 合成音の書き出しが間に合わないときだけ、Web Audio でその場で鳴らす */
 function liveSfx(name){prepAlarm();if(!actx)return;const go=()=>{try{SFX[name](actx.currentTime)}catch(e){console.warn(e)}};
   if(actx.state==='running')go();else actx.resume().then(go).catch(()=>{})}
@@ -568,8 +573,8 @@ function endSound(pts,k){
   if(!playSnd(name))liveSfx(name);
 }
 /* 設定の「試す」の下に、音の状態を出す（鳴らないときの手がかり） */
-function sndState(){const el=$('sndState');if(!el)return;const sel=document.querySelector('[data-k=endSound]'),k=sel?sel.value:cfg().endSound,s=SND[k];
-  el.textContent=s&&s.err?'音のファイルを読み込めませんでした。電波のある所で開き直してください。'
+function sndState(){const el=$('sndState');if(!el)return;const sel=document.querySelector('[data-k=endSound]'),k=sel?sel.value:cfg().endSound;
+  el.textContent=sndMsg==='load'?'音のファイルを読み込めませんでした。電波のある所で開き直してください。'
     :sndMsg==='NotAllowedError'?'まだ音を出す許可がありません。画面をもう一度タップしてから「試す」を押してください。'
     :sndMsg==='ok'?'鳴らしました。聞こえないときは、本体の横のボタンで音量を上げてください。'
     :sndMsg?'音を鳴らせませんでした（'+sndMsg+'）':''}
