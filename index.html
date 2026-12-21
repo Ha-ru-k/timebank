@@ -51,6 +51,19 @@
       <div class="rlegend"><span><i id="lgFill" style="background:var(--avail)"></i><em id="lgText" style="font-style:normal">遊べる時間</em></span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--sub) 40%,transparent) 0 3px,transparent 3px 6px)"></i>過ぎた時間</span></div>
     </div>
   </div>
+  <div class="acct">
+    <div class="lv">
+      <span class="lvb num" id="lvNum">Lv.1</span>
+      <span class="lvt"><b id="lvTitle">見習い</b><small id="lvNext"></small></span>
+    </div>
+    <div class="lvbar"><i id="lvFill"></i></div>
+    <div class="loan" id="loanBox" hidden>
+      <div class="loan-h"><span>借入</span><b class="num"><span id="loanAmt">0分</span><small> / 上限 <span id="loanCap">30分</span></small></b></div>
+      <div class="loanbar"><i id="loanFill"></i></div>
+      <p class="note" id="loanNote"></p>
+      <button id="repayBtn" hidden>お財布から返す</button>
+    </div>
+  </div>
 
   <div id="idle">
     <h2>作業をはじめる</h2>
@@ -83,9 +96,10 @@
     <div class="awning"></div><div class="scallop"></div>
     <div class="front">
       <div class="sign"><small>ごほうび専門店</small>時間商店</div>
-      <div class="wallet"><span>お財布</span><b id="wallet" class="num">0分</b></div>
+      <div class="wallet"><span>お財布</span><b id="wallet" class="num">0分</b><small id="shopLoan" hidden></small></div>
     </div>
   </div>
+  <div id="shopLock" hidden>借入が上限を超えています。作業で返すか、ホームの「お財布から返す」で上限より少なくすると、また買えるようになります。</div>
   <div id="sale"></div>
   <h2>商品</h2>
   <div class="shelf" id="shopItems"></div>
@@ -185,7 +199,7 @@
   <p class="fd-debt" id="fdDebt"></p>
   <div class="dlg-col">
     <button id="fdStop" class="pri">おわりにする</button>
-    <button id="fdKeep">前借りで続ける</button>
+    <button id="fdKeep">借りて続ける</button>
     <button id="fdFix" class="ghost">終わった時刻を直す</button>
   </div>
 </dialog>
@@ -206,6 +220,13 @@
   <div id="gBody" aria-live="polite"></div>
   <div class="g-dots" id="gDots"></div>
   <div class="dlg-b"><button id="gPrev">もどる</button><button id="gNext" class="pri">つぎへ</button></div>
+</dialog>
+
+<dialog id="yay" class="dlg yay" aria-labelledby="yayT">
+  <div class="yay-star" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></div>
+  <h3 id="yayT"></h3>
+  <div id="yayB"></div>
+  <button id="yayOk">やったね！</button>
 </dialog>
 
 <div id="toast" role="status"></div>
