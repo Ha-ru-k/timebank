@@ -2,7 +2,7 @@
  * アプリ本体はネット優先（つながっていれば常に最新、3秒待っても来なければ保存済みを使う）。
  * Google Fonts は保存済み優先（オフラインでも同じ見た目、取れなければ端末のフォント）。
  * ファイルを増やしたら SHELL に足し、VERSION を上げてください。 */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'timebank-' + VERSION;
 const FONT_CACHE = 'timebank-fonts';
 const SHELL = [
